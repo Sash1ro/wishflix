@@ -10,6 +10,7 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/js/app.js',
                 'resources/css/home.css',
+                'resources/css/game-detail.css',
             ],
             refresh: true,
             fonts: [

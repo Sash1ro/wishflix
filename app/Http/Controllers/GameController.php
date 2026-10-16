@@ -47,4 +47,11 @@ class GameController extends Controller
     {
         return view('home', ['games' => $this->games]);
     }
+
+    public function show(int $id)
+    {
+        abort_unless(isset($this->games[$id]), 404);
+
+        return view('game-detail', ['game' => $this->games[$id], 'id' => $id]);
+    }
 }
