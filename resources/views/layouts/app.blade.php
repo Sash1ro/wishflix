@@ -20,7 +20,7 @@
         aria-label="Navigation principale"
       >
         <div class="navbar-start">
-          <a class="wishflix-shell__brand" href="#">WishFlix</a>
+          <a class="wishflix-shell__brand" href="{{ route('home') }}">WishFlix</a>
           <span class="wishflix-shell__tagline">Gaming catalog</span>
         </div>
 
@@ -28,7 +28,7 @@
           class="navbar-center wishflix-shell__menu"
           aria-label="Liens principaux"
         >
-          <a class="wishflix-shell__link wishflix-shell__link--active" href="#">
+          <a class="wishflix-shell__link wishflix-shell__link--active" href="{{ route('home') }}">
             Accueil
           </a>
           <a class="wishflix-shell__link" href="#">

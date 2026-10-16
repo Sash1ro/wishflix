@@ -38,7 +38,7 @@
         </p>
 
         <div class="wishflix-hero__actions">
-          <a class="btn btn-primary btn-lg" href="#">Voir la fiche</a>
+          <a class="btn btn-primary btn-lg" href="{{ route('games.show', 1) }}">Voir la fiche</a>
           <button class="btn btn-outline btn-lg">Ajouter a la wishlist</button>
         </div>
       </div>
@@ -131,7 +131,7 @@
               <div class="card-actions game-card__actions">
                 <a
                   class="btn btn-sm btn-ghost"
-                  href="#"
+                  href="{{ route('games.show', $id) }}"
                   aria-label="Voir les details de {{ $game['title'] }}"
                 >
                   Details
