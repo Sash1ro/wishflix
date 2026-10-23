@@ -10,7 +10,7 @@
   <section class="hero wishflix-hero" aria-labelledby="hero-title">
     <figure class="wishflix-hero__backdrop">
       <img
-        src="https://via.assets.so/game.png?id=1&q=95&w=1600&h=900&fit=cover"
+        src="{{ $games[1]['backdrop_url'] }}"
         alt="Image de couverture de {{ $games[1]['title'] }}"
         width="1600"
         height="900"
@@ -101,14 +101,16 @@
       <div class="wish-home__grid">
         @forelse ($games as $id => $game)
           <article class="card movie-card game-card" aria-label="Jeu {{ $game['title'] }}">
-            <figure class="game-card__cover">
-              <img
-                src="{{ $game['cover_url'] }}"
-                alt="Affiche de {{ $game['title'] }}"
-                width="300"
-                height="450"
-              />
-            </figure>
+            <a href="{{ route('games.show', $id) }}">
+              <figure class="game-card__cover">
+                <img
+                  src="{{ $game['cover_url'] }}"
+                  alt="Affiche de {{ $game['title'] }}"
+                  width="300"
+                  height="450"
+                />
+              </figure>
+            </a>
 
             <div class="card-body game-card__body">
               <div class="game-card__badges">
@@ -116,7 +118,9 @@
                 <span class="badge badge-success">Disponible</span>
               </div>
 
-              <h3 class="card-title game-card__title">{{ $game['title'] }}</h3>
+              <h3 class="card-title game-card__title">
+                <a href="{{ route('games.show', $id) }}">{{ $game['title'] }}</a>
+              </h3>
               <p class="game-card__meta">
                 {{ $game['release_year'] }} - {{ implode(', ', $game['platforms']) }}
               </p>

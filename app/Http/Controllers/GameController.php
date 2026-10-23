@@ -12,7 +12,8 @@ class GameController extends Controller
             'rating' => 4.8,
             'category' => 'RPG',
             'platforms' => ['PC', 'PS5', 'Xbox'],
-            'cover_url' => 'https://via.assets.so/game.png?id=1&q=95&w=300&h=450&fit=cover',
+            'cover_url' => 'https://cdn.cloudflare.steamstatic.com/steam/apps/292030/library_600x900.jpg',
+            'backdrop_url' => 'https://cdn.cloudflare.steamstatic.com/steam/apps/292030/library_hero.jpg',
         ],
         2 => [
             'title' => 'Elden Ring',
@@ -21,7 +22,8 @@ class GameController extends Controller
             'rating' => 4.9,
             'category' => 'Action',
             'platforms' => ['PC', 'PS5', 'Xbox'],
-            'cover_url' => 'https://via.assets.so/game.png?id=2&q=95&w=300&h=450&fit=cover',
+            'cover_url' => 'https://cdn.cloudflare.steamstatic.com/steam/apps/1245620/library_600x900.jpg',
+            'backdrop_url' => 'https://cdn.cloudflare.steamstatic.com/steam/apps/1245620/library_hero.jpg',
         ],
         3 => [
             'title' => 'Cyberpunk 2077',
@@ -30,7 +32,8 @@ class GameController extends Controller
             'rating' => 4.5,
             'category' => 'RPG',
             'platforms' => ['PC', 'PS5', 'Xbox'],
-            'cover_url' => 'https://via.assets.so/game.png?id=3&q=95&w=300&h=450&fit=cover',
+            'cover_url' => 'https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_600x900.jpg',
+            'backdrop_url' => 'https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_hero.jpg',
         ],
         4 => [
             'title' => 'Red Dead Redemption 2',
@@ -39,7 +42,8 @@ class GameController extends Controller
             'rating' => 4.7,
             'category' => 'Aventure',
             'platforms' => ['PC', 'PS4', 'Xbox One'],
-            'cover_url' => 'https://via.assets.so/game.png?id=4&q=95&w=300&h=450&fit=cover',
+            'cover_url' => 'https://cdn.cloudflare.steamstatic.com/steam/apps/1174180/library_600x900.jpg',
+            'backdrop_url' => 'https://cdn.cloudflare.steamstatic.com/steam/apps/1174180/library_hero.jpg',
         ],
     ];
 
