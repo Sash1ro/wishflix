@@ -8,3 +8,9 @@ Route::get('/', [GameController::class, 'index'])->name('home');
 Route::get('/game/{id}', [GameController::class, 'show'])
     ->whereNumber('id')
     ->name('games.show');
+
+Route::get('/wishlist', [GameController::class, 'wishlist'])->name('wishlist');
+
+Route::get('/login', function () { return view('login'); })->name('login');
+
+Route::get('/404', function () { return view('404'); })->name('404');

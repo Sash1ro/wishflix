@@ -45,6 +45,16 @@ class GameController extends Controller
             'cover_url' => 'https://cdn.cloudflare.steamstatic.com/steam/apps/1174180/library_600x900.jpg',
             'backdrop_url' => 'https://cdn.cloudflare.steamstatic.com/steam/apps/1174180/library_hero.jpg',
         ],
+        5 => [
+            'title' => 'God of War',
+            'synopsis' => 'Kratos et son fils Atreus entreprennent un voyage épique dans les royaumes nordiques.',
+            'release_year' => 2018,
+            'rating' => 4.8,
+            'category' => 'Action',
+            'platforms' => ['PC', 'PS5'],
+            'cover_url' => 'https://cdn.cloudflare.steamstatic.com/steam/apps/1593500/library_600x900.jpg',
+            'backdrop_url' => 'https://cdn.cloudflare.steamstatic.com/steam/apps/1593500/library_hero.jpg',
+        ],
     ];
 
     public function index()
@@ -57,5 +67,10 @@ class GameController extends Controller
         abort_unless(isset($this->games[$id]), 404);
 
         return view('game-detail', ['game' => $this->games[$id], 'id' => $id]);
+    }
+
+    public function wishlist()
+    {
+        return view('wishlist');
     }
 }
