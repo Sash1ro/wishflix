@@ -7,11 +7,12 @@
 @endsection
 
 @section('content')
+  @if ($featured)
   <section class="hero wishflix-hero" aria-labelledby="hero-title">
     <figure class="wishflix-hero__backdrop">
       <img
-        src="{{ $games[1]['backdrop_url'] }}"
-        alt="Image de couverture de {{ $games[1]['title'] }}"
+        src="{{ $featured->cover_url }}"
+        alt="Image de couverture de {{ $featured->title }}"
         width="1600"
         height="900"
       />
@@ -23,27 +24,28 @@
         <p class="wishflix-hero__kicker">Nouveaute WishFlix</p>
         <div class="wishflix-hero__meta">
           <span class="badge badge-primary">A la une</span>
-          <span class="badge badge-ghost">{{ $games[1]['category'] }}</span>
-          <span class="badge badge-outline">{{ implode(', ', $games[1]['platforms']) }}</span>
+          <span class="badge badge-ghost">{{ $featured->category->name }}</span>
+          <span class="badge badge-outline">{{ $featured->platforms->pluck('name')->implode(', ') }}</span>
         </div>
 
         <h1 id="hero-title" class="wishflix-hero__title">
-          {{ $games[1]['title'] }}
+          {{ $featured->title }}
         </h1>
         <p class="wishflix-hero__description">
-          {{ $games[1]['synopsis'] }}
+          {{ $featured->synopsis }}
         </p>
         <p class="wishflix-hero__details">
-          {{ $games[1]['release_year'] }} | {{ $games[1]['rating'] }}/5
+          {{ $featured->release_year }} | {{ $featured->rating }}/5
         </p>
 
         <div class="wishflix-hero__actions">
-          <a class="btn btn-primary btn-lg" href="{{ route('games.show', 1) }}">Voir la fiche</a>
+          <a class="btn btn-primary btn-lg" href="{{ route('games.show', $featured->id) }}">Voir la fiche</a>
           <button class="btn btn-outline btn-lg">Ajouter a la wishlist</button>
         </div>
       </div>
     </div>
   </section>
+  @endif
 
   <section class="wish-section" aria-labelledby="catalogue-title">
     <header class="wish-section__header">
@@ -99,13 +101,13 @@
 
     <div class="wish-section__content">
       <div class="wish-home__grid">
-        @forelse ($games as $id => $game)
-          <article class="card movie-card game-card" aria-label="Jeu {{ $game['title'] }}">
-            <a href="{{ route('games.show', $id) }}">
+        @forelse ($games as $game)
+          <article class="card movie-card game-card" aria-label="Jeu {{ $game->title }}">
+            <a href="{{ route('games.show', $game->id) }}">
               <figure class="game-card__cover">
                 <img
-                  src="{{ $game['cover_url'] }}"
-                  alt="Affiche de {{ $game['title'] }}"
+                  src="{{ $game->cover_url }}"
+                  alt="Affiche de {{ $game->title }}"
                   width="300"
                   height="450"
                 />
@@ -114,29 +116,29 @@
 
             <div class="card-body game-card__body">
               <div class="game-card__badges">
-                <span class="badge badge-secondary">{{ $game['category'] }}</span>
+                <span class="badge badge-secondary">{{ $game->category->name }}</span>
                 <span class="badge badge-success">Disponible</span>
               </div>
 
               <h3 class="card-title game-card__title">
-                <a href="{{ route('games.show', $id) }}">{{ $game['title'] }}</a>
+                <a href="{{ route('games.show', $game->id) }}">{{ $game->title }}</a>
               </h3>
               <p class="game-card__meta">
-                {{ $game['release_year'] }} - {{ implode(', ', $game['platforms']) }}
+                {{ $game->release_year }} - {{ $game->platforms->pluck('name')->implode(', ') }}
               </p>
 
               <div class="game-card__rating" aria-label="Note moyenne">
-                <span class="game-card__rating-value">{{ $game['rating'] }}</span>
+                <span class="game-card__rating-value">{{ $game->rating }}</span>
                 <span class="game-card__rating-max">/5</span>
               </div>
 
-              <p class="game-card__synopsis">{{ $game['synopsis'] }}</p>
+              <p class="game-card__synopsis">{{ $game->synopsis }}</p>
 
               <div class="card-actions game-card__actions">
                 <a
                   class="btn btn-sm btn-ghost"
-                  href="{{ route('games.show', $id) }}"
-                  aria-label="Voir les details de {{ $game['title'] }}"
+                  href="{{ route('games.show', $game->id) }}"
+                  aria-label="Voir les details de {{ $game->title }}"
                 >
                   Details
                 </a>
