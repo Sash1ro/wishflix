@@ -12,3 +12,6 @@ Route::get('/game/{id}', [GameController::class, 'show'])
 Route::get('/wishlist', [GameController::class, 'wishlist'])->name('wishlist');
 
 Route::get('/login', function () { return view('login'); })->name('login');
+
+Route::get('/games/create', [GameController::class, 'create'])->name('games.create');
+Route::post('/games', [GameController::class, 'store'])->name('games.store');
