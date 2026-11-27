@@ -28,9 +28,12 @@
       <div class="wish-detail__meta">
         <span class="badge badge-primary">{{ $game->category->name }}</span>
         <span class="badge badge-outline">{{ $game->release_year }}</span>
-        <span class="badge badge-ghost">{{ $game->platforms->pluck('name')->implode(', ') }}</span>
+        @forelse ($game->platforms as $platform)
+          <span class="badge badge-ghost">{{ $platform->name }}</span>
+        @empty
+          <span class="badge badge-ghost">Non renseigné</span>
+        @endforelse
       </div>
-
       <p class="wish-detail__description">{{ $game->synopsis }}</p>
 
       <ul class="wish-detail__facts" aria-label="Informations sur le jeu">
