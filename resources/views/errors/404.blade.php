@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Page non trouvée')
+@section('title', 'Page introuvable')
 
 @section('styles')
   @vite('resources/css/404.css')

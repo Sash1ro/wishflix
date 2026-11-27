@@ -1,5 +1,245 @@
 # Réponses — WishFlix
 
+## Séance 2 — Sous le capot
+
+Les chemins sont relatifs à `vendor/laravel/framework/src/`, sauf `storage/` et `routes/` qui sont à la racine du projet.
+
+Depuis la S3, les jeux viennent de la base : dans les vues, `$game['title']` est devenu `$game->title`. Les expériences ont été refaites sur le code actuel, le principe est identique.
+
+### C1 — Ce que devient votre `{{ ... }}`
+
+**Question 1 — Retrouver la vue compilée**
+
+Chemin suivi : `storage/framework/views/41f25ebff72585d7ac3bd1f66d8e6fb6.php`, reconnu grâce au commentaire de fin de fichier `<?php /**PATH /var/www/html/resources/views/home.blade.php ENDPATH**/ ?>` (`/var/www/html` est le chemin du projet dans le conteneur Sail).
+
+Ma ligne `{{ $game['title'] }}` est devenue :
+
+```php
+<?php echo e($game['title']); ?>
+```
+
+Par exemple dans la carte : `<article class="card movie-card game-card" aria-label="Jeu <?php echo e($game['title']); ?>">`. Avec le code actuel de la S3, c'est `<?php echo e($game->title); ?>`.
+
+**Question 2 — Blade ou PHP ?**
+
+Chemin suivi : le même fichier compilé, recherche de `foreach`
+
+Le fichier compilé est du **PHP pur** : il n'y a plus aucune directive Blade. Mon `@forelse ($games as $game)` est devenu une boucle `foreach` PHP, avec une variable `$__empty_1` qui retient si la liste était vide :
+
+```php
+<?php $__empty_1 = true; $__currentLoopData = $games; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $game): ... $__empty_1 = false; ?>
+<?php endforeach; ... if ($__empty_1): ?>
+    <p>Aucun jeu pour le moment.</p>
+<?php endif; ?>
+```
+
+Le `@empty` est devenu un `if ($__empty_1)` placé après la boucle.
+
+**Question 3 — La fonction `e(...)`**
+
+Chemin suivi : `Illuminate/Support/helpers.php` → fonction `e`
+
+```php
+return htmlspecialchars($value ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', $doubleEncode);
+```
+
+La fonction native de PHP est **`htmlspecialchars`**. Elle transforme les caractères spéciaux HTML (`<`, `>`, `"`, `'`, `&`) en entités (`&lt;`, `&gt;`, `&quot;`…), pour qu'ils s'affichent comme du texte au lieu d'être interprétés par le navigateur.
+
+Côté compilation : `Illuminate/View/Compilers/Concerns/CompilesEchos.php` → `compileRegularEchos` entoure l'expression avec le format `e(%s)`, qui est la constante `DEFAULT_ECHO_FORMAT` de `Illuminate/View/Compilers/BladeCompiler.php`.
+
+**Question 4 — Expérience : `{{ }}` contre `{!! !!}`**
+
+Chemin suivi : `Illuminate/View/Compilers/Concerns/CompilesEchos.php` → `compileRegularEchos` et `compileRawEchos`
+
+J'ai mis `<script>alert("XSS")</script>` comme titre d'un jeu, puis tout remis comme avant.
+
+- Avec `{{ $game->title }}` : le titre s'affiche **comme du texte** sur la page, aucune alerte ne s'ouvre. Dans le code source HTML, on lit `&lt;script&gt;alert(&quot;XSS&quot;)&lt;/script&gt;` : les caractères ont été échappés par `e()`.
+- Avec `{!! $game->title !!}` : le code source contient la vraie balise `<script>alert("XSS")</script>`, le navigateur l'**exécute** et une fenêtre d'alerte s'ouvre.
+
+La différence : `{{ }}` passe la valeur dans `e()`, donc dans `htmlspecialchars` (compilé en `<?php echo e(...); ?>`). `{!! !!}` affiche la valeur **brute**, sans `e()` (compilé en `<?php echo ...; ?>`). Il ne faut utiliser `{!! !!}` que pour du HTML dont on est sûr, jamais pour une donnée saisie par un utilisateur, sinon on ouvre la porte à une attaque XSS.
+
+**Question 5 — Quand Laravel compile-t-il ?**
+
+Chemin suivi : commande `./vendor/bin/sail artisan view:clear`, puis observation de `storage/framework/views/`
+
+- Après `view:clear` : le dossier est **vide** (0 fichier compilé, il ne reste que `.gitignore`).
+- Après le rechargement de l'accueil : **2 fichiers** sont apparus, `41f25e….php` (la vue `home.blade.php`) et `8af96f….php` (le layout `layouts/app.blade.php`).
+
+Laravel compile une vue **au moment où elle est affichée pour la première fois**, pas à l'avance. Ensuite, il réutilise le fichier compilé, tant que le fichier `.blade.php` n'a pas été modifié.
+
+### C2 — Qui répond à `->whereNumber('id')`
+
+**Question 6 — Un fichier qui n'est pas une classe**
+
+Chemin suivi : `Illuminate/Routing/CreatesRegularExpressionRouteConstraints.php` → méthode `whereNumber`
+
+- Le mot-clé est **`trait`** : `trait CreatesRegularExpressionRouteConstraints`.
+- La regex associée à `whereNumber` est **`[0-9]+`** : un ou plusieurs chiffres de 0 à 9.
+
+```php
+public function whereNumber($parameters)
+{
+    return $this->assignExpressionToParameters($parameters, '[0-9]+');
+}
+```
+
+**Question 7 — La délégation**
+
+Chemin suivi : `Illuminate/Routing/CreatesRegularExpressionRouteConstraints.php` → méthode `assignExpressionToParameters`
+
+```php
+return $this->where(Collection::wrap($parameters)
+    ->mapWithKeys(fn ($parameter) => [$parameter => $expression])
+    ->all());
+```
+
+Elle appelle en fin de compte la méthode **`where`** de la route. Elle lui passe un tableau qui associe le paramètre `id` à la regex `[0-9]+`, soit `where(['id' => '[0-9]+'])`.
+
+**Question 8 — Le branchement du trait**
+
+Chemin suivi : `Illuminate/Routing/Route.php` → recherche de `CreatesRegularExpressionRouteConstraints`
+
+Il apparaît à la ligne 37, dans la classe **`Route`** (déclarée ligne 35) :
+
+```php
+use Conditionable, CreatesRegularExpressionRouteConstraints, FiltersControllerMiddleware, Macroable, ResolvesRouteDependencies;
+```
+
+Grâce à ce `use`, `whereNumber` devient une méthode de `Route`.
+
+**Question 9 — Le rangement de la contrainte**
+
+Chemin suivi : `Illuminate/Routing/Route.php` → méthode `where`
+
+```php
+foreach ($this->parseWhere($name, $expression) as $name => $expression) {
+    $this->wheres[$name] = $expression;
+}
+```
+
+La contrainte est rangée dans la propriété **`$wheres`** de la route (`public $wheres = [];`). Pour ma route, `$wheres` vaut `['id' => '[0-9]+']`.
+
+**Question 10 — Les voisines de `whereNumber`**
+
+Chemin suivi : `Illuminate/Routing/CreatesRegularExpressionRouteConstraints.php` → `whereAlpha`, `whereAlphaNumeric`, `whereUuid`, `whereIn`
+
+| Méthode | Regex | Exemple accepté par `/game/{id}` |
+|---|---|---|
+| `whereAlpha` | `[a-zA-Z]+` (uniquement des lettres) | `/game/zelda` |
+| `whereAlphaNumeric` | `[a-zA-Z0-9]+` (lettres et chiffres) | `/game/zelda2` |
+
+Ce que je remarque chez les voisines : elles fonctionnent toutes de la même façon, en appelant `assignExpressionToParameters` avec une regex.
+- `whereUuid` utilise une regex beaucoup plus longue, qui décrit le format d'un UUID (des groupes de caractères hexadécimaux séparés par des tirets) ;
+- `whereIn` ne reçoit pas une regex fixe : elle la construit à partir d'une liste de valeurs, qu'elle relie avec `|` (« ou »). Par exemple `whereIn('id', ['1', '2'])` donne `1|2`.
+
+**Question 11 — Expérience : la regex à la main**
+
+Chemin suivi : `routes/web.php`, puis comparaison avec `whereNumber` dans le trait
+
+J'ai remplacé `->whereNumber('id')` par `->where('id', '[0-9]+')`, puis remis `whereNumber` :
+- `/game/1` répond toujours **200** ;
+- `/game/abc` donne toujours une **404**.
+
+Conclusion : `whereNumber('id')` n'est qu'un **raccourci** pour `where('id', '[0-9]+')`. Il ne fait rien de plus, il évite juste d'écrire la regex soi-même.
+
+### C3 — De `abort(404)` à votre page 404
+
+**Question 12 — La fonction globale `abort`**
+
+Chemin suivi : `Illuminate/Foundation/helpers.php` → fonction `abort`
+
+```php
+app()->abort($code, $message, $headers);
+```
+
+Pour un code comme `404`, elle appelle la méthode **`abort`** sur l'objet renvoyé par **`app()`**, c'est-à-dire l'**application Laravel** (une instance de `Illuminate\Foundation\Application`). Les deux `if` du début ne concernent que le cas où `$code` est un objet réponse.
+
+**Question 13 — Ce qui est lancé**
+
+Chemin suivi : `Illuminate/Foundation/Application.php` → méthode `abort`
+
+```php
+if ($code == 404) {
+    throw new NotFoundHttpException($message, null, 0, $headers);
+}
+
+throw new HttpException($code, $message, null, $headers);
+```
+
+- Quand le code vaut 404 : elle lance une **`NotFoundHttpException`**.
+- Pour tout autre code : elle lance une **`HttpException`** avec ce code (par exemple 403 ou 500).
+
+**Question 14 — Le gestionnaire d'erreurs**
+
+Chemin suivi : `Illuminate/Foundation/Exceptions/Handler.php` → `renderHttpException`, puis `getHttpExceptionView`
+
+Les deux actions faites avant de produire la réponse :
+1. `$this->registerErrorViewPaths();` : enregistrer les dossiers dans lesquels chercher les vues `errors::` ;
+2. `$this->getHttpExceptionView($e)` : trouver la vue d'erreur qui correspond au code.
+
+Si une vue est trouvée, la réponse est produite avec `response()->view($view, [...], $e->getStatusCode(), ...)`.
+
+Le nom de vue construit pour un 404 est **`errors::404`** :
+
+```php
+$view = 'errors::'.$e->getStatusCode();
+```
+
+**Question 15 — Le plan B**
+
+Chemin suivi : `Illuminate/Foundation/Exceptions/Handler.php` → `getHttpExceptionView`
+
+```php
+$view = substr($view, 0, -2).'xx';
+```
+
+Si `errors::404` n'existe pas, cette ligne enlève les deux derniers caractères et ajoute `xx` : la vue de secours essayée est **`errors::4xx`** (une page commune à toutes les erreurs 4xx).
+
+Si celle-là n'existe pas non plus, la méthode renvoie `null`, et `renderHttpException` produit la page d'erreur par défaut avec `convertExceptionToResponse($e)`.
+
+**Question 16 — Les dossiers `errors::`**
+
+Chemin suivi : `Illuminate/Foundation/Exceptions/RegisterErrorViewPaths.php` → méthode `__invoke`
+
+```php
+View::replaceNamespace('errors', (new Collection(config('view.paths')))
+    ->map(fn ($path) => "{$path}/errors")
+    ->push(__DIR__.'/views')
+    ->all()
+);
+```
+
+Le préfixe `errors::` pointe vers, dans cet ordre :
+1. **`resources/views/errors`** : chaque dossier de `config('view.paths')` (chez moi, uniquement `resources/views`), suivi de `/errors` ;
+2. **`Illuminate/Foundation/Exceptions/views`** : les vues d'erreur livrées avec Laravel (`401`, `403`, `404`, `500`…), ajoutées à la fin par `push`.
+
+Mon `resources/views/errors/404.blade.php` l'emporte parce que Laravel cherche `errors::404` dans les dossiers **dans l'ordre** et s'arrête au premier fichier trouvé. Mon dossier est en premier, donc ma vue est trouvée avant celle du framework.
+
+**Question 17 — L'URL sans route**
+
+Chemin suivi : recherche de `could not be found` dans `Illuminate/Routing/` → `Illuminate/Routing/AbstractRouteCollection.php` → méthode `handleMatchedRoute`
+
+```php
+throw new NotFoundHttpException(sprintf(
+    'The route %s could not be found.',
+    $request->path()
+));
+```
+
+C'est la méthode **`handleMatchedRoute`** du fichier **`AbstractRouteCollection.php`** qui lance la `NotFoundHttpException` quand aucune route ne correspond à l'URL (et qu'aucune route ne répond à cette URL avec une autre méthode HTTP). C'est la même exception qu'`abort(404)`, donc elle suit le même chemin dans `Handler.php` et affiche la même page 404 WishFlix.
+
+**Question 18 — Expérience : un autre code d'erreur**
+
+J'ai remplacé temporairement le 404 par un 403 dans `show`, rechargé `/game/999`, puis tout remis comme avant.
+
+La page affichée est la page **« 403 Forbidden » de Laravel** (titre « Forbidden », code HTTP 403), et non la page WishFlix.
+
+Pourquoi : `Application::abort(403)` lance une `HttpException` de code 403 (question 13), et `getHttpExceptionView` cherche donc la vue `errors::403` (question 14). Dans l'ordre des dossiers (question 16), Laravel regarde d'abord `resources/views/errors/`, qui ne contient que `404.blade.php`, donc rien. Il passe au dossier du framework, `Illuminate/Foundation/Exceptions/views/`, qui contient `403.blade.php` : c'est elle qui s'affiche.
+
+**Question 19 — Pour finir, reformulez**
+
+Quand mon contrôleur appelle `abort(404)`, la fonction globale `abort` de `Illuminate/Foundation/helpers.php` délègue à `app()->abort()`, et la méthode `abort` de `Illuminate/Foundation/Application.php` lance une `NotFoundHttpException`. Pour une URL sans route, c'est la méthode `handleMatchedRoute` de `Illuminate/Routing/AbstractRouteCollection.php` qui lance cette même exception. L'exception remonte jusqu'au gestionnaire d'erreurs `Illuminate/Foundation/Exceptions/Handler.php` : sa méthode `renderHttpException` enregistre d'abord les dossiers `errors::` grâce à `RegisterErrorViewPaths::__invoke` (mon dossier `resources/views/errors` en premier, puis celui du framework). Ensuite, `getHttpExceptionView` construit le nom `errors::404` et le trouve d'abord dans mon dossier. `renderHttpException` renvoie alors ma vue `404.blade.php` avec le code HTTP 404, et la page 404 WishFlix s'affiche.
+
 ## Séance 3 — Sous le capot
 
 Les chemins sont relatifs à `vendor/laravel/framework/src/`.
