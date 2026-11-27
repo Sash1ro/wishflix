@@ -24,7 +24,7 @@ class GameFactory extends Factory
             'release_year' => fake()->numberBetween(1990, 2025),
             'rating' => fake()->randomFloat(1, 1, 5),
             'playtime_hours' => fake()->numberBetween(1, 100),
-            'cover_url' => 'https://via.assets.so/game.png?id='.fake()->numberBetween(1, 50).'&q=95&w=300&h=450&fit=cover',
+            'cover_url' => 'https://picsum.photos/seed/'.fake()->numberBetween(1, 1000).'/300/450',
             'featured' => false,
             'status' => fake()->randomElement(['released', 'upcoming']),
             'category_id' => Category::factory(),
