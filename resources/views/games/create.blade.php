@@ -9,6 +9,7 @@
       <h1 class="card-title text-2xl">Nouveau jeu</h1>
 
       <form method="POST" action="{{ route('games.store') }}" class="grid gap-3">
+        @csrf
         <fieldset class="fieldset">
           <legend class="fieldset-legend">Titre</legend>
           <input type="text" name="title" class="input w-full" />
