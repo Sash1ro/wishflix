@@ -24,7 +24,10 @@ class GameFactory extends Factory
             'release_year' => fake()->numberBetween(1990, 2025),
             'rating' => fake()->randomFloat(1, 1, 5),
             'playtime_hours' => fake()->numberBetween(1, 100),
-            'cover_url' => 'https://picsum.photos/seed/'.fake()->numberBetween(1, 1000).'/300/450',
+            'cover_url' => 'https://cdn.cloudflare.steamstatic.com/steam/apps/'.fake()->randomElement([
+                292030, 1245620, 1091500, 1174180, 1593500, 289070, 367520, 413150, 1145360, 814380, 271590,
+                1086940, 374320, 1888930, 2050650, 990080, 620, 105600, 504230, 1144200, 588650, 646570,
+            ]).'/library_600x900.jpg',
             'featured' => false,
             'status' => fake()->randomElement(['released', 'upcoming']),
             'category_id' => Category::factory(),
