@@ -36,11 +36,6 @@ class GameController extends Controller
         return view('game-detail', ['game' => Game::findOrFail($id)]);
     }
 
-    public function wishlist()
-    {
-        return view('wishlist');
-    }
-
     public function create()
     {
         return view('games.create', [

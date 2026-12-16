@@ -38,7 +38,15 @@
       >
         Details
       </a>
-      <button class="btn btn-sm btn-outline">Wishlist</button>
+      @if ($inWishlist ?? false)
+        <form method="POST" action="{{ route('wishlist.destroy', $game) }}">
+          @csrf
+          @method('DELETE')
+          <button type="submit" class="btn btn-sm btn-secondary">Retirer</button>
+        </form>
+      @else
+        <button class="btn btn-sm btn-outline">Wishlist</button>
+      @endif
     </div>
   </div>
 </article>

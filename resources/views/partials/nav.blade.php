@@ -16,7 +16,9 @@
     </a>
     <a class="wishflix-shell__link" href="{{ route('wishlist') }}">
       Wishlist
-      <span class="badge badge-secondary badge-sm">3</span>
+      @auth
+        <span class="badge badge-secondary badge-sm">{{ Auth::user()->wishlist()->count() }}</span>
+      @endauth
     </a>
     <a class="wishflix-shell__link" href="{{ route('categories.index') }}">Catégories</a>
     <a class="wishflix-shell__link" href="{{ route('platforms.index') }}">Plateformes</a>
