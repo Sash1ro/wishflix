@@ -28,6 +28,7 @@ class GameController extends Controller
             'categories' => Category::withCount('games')->get(),
             'featured' => Game::with(['category', 'platforms'])->where('featured', true)->first(),
             'topRated' => Game::with(['category', 'platforms'])->orderByDesc('rating')->limit(6)->get(),
+            'wishlistIds' => $request->user()?->wishlist()->pluck('games.id')->all() ?? [],
         ]);
     }
 

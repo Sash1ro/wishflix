@@ -598,3 +598,97 @@ La classe de `$p` (`get_class($p)`) est **`Illuminate\Pagination\LengthAwarePagi
 **Question 9 — Pour finir, reformulez**
 
 Quand le navigateur demande `/?page=2`, la route appelle `GameController::index`, qui construit la requête et appelle `paginate(5)` dans `Illuminate/Database/Eloquent/Builder.php`. `Paginator::resolveCurrentPage` lit `?page=2` dans la requête HTTP et renvoie 2, puis `getCountForPagination` exécute `select count(*)` pour connaître le total de jeux. Ensuite `forPage(2, 5)`, dans `Illuminate/Database/Query/Builder.php`, ajoute `limit 5 offset 5`, et `get()` exécute la requête qui ne ramène que les 5 jeux de la page 2. `paginate` range ces 5 jeux, le total, le nombre par page et la page courante dans un objet `LengthAwarePaginator`, que la vue parcourt avec `@forelse` comme une Collection. Enfin, `{{ $games->links() }}` utilise le total et la page courante pour générer les liens numérotés vers les autres pages.
+
+## Séance 5 — Sous le capot
+
+**C1 — Qui refuse la requête sans jeton ?**
+
+Chemin suivi : `Illuminate/Foundation/Http/Middleware/ValidateCsrfToken.php` → classe parente `PreventRequestForgery.php` → `handle()`, `isReading()`, `hasValidOrigin()`, `tokensMatch()`, `getTokenFromRequest()`.
+
+Dans Laravel 13, `ValidateCsrfToken` (et `VerifyCsrfToken`) sont vides et héritent de `PreventRequestForgery`, qui contient tout le code. `handle()` laisse passer la requête si **une seule** de ces conditions est vraie :
+
+1. `isReading()` : la méthode est `GET`, `HEAD` ou `OPTIONS` ;
+2. `runningUnitTests()` : on est dans les tests automatiques ;
+3. `inExceptArray()` : l'URL fait partie des exceptions déclarées ;
+4. `hasValidOrigin()` : le navigateur envoie l'en-tête `Sec-Fetch-Site: same-origin`, donc le formulaire vient du même site ;
+5. `tokensMatch()` : le jeton envoyé est égal à celui de la session.
+
+Sinon, elle lance une `TokenMismatchException`, que `Illuminate/Foundation/Exceptions/Handler.php` transforme en `HttpException(419)` : c'est l'erreur 419.
+
+**Pourquoi un GET n'est jamais vérifié ?** Un GET sert à lire, il ne doit rien modifier. Une attaque CSRF cherche à faire exécuter une action (créer, modifier, supprimer) à la place de l'utilisateur, ce qui passe par un POST, un PUT ou un DELETE. Lire une page ne présente pas ce risque, donc `isReading()` laisse passer les GET sans contrôle.
+
+**D'où vient le jeton comparé à `_token` ?** `getTokenFromRequest()` lit le jeton envoyé : le champ `_token` du formulaire (écrit par `@csrf`), sinon l'en-tête `X-CSRF-TOKEN`, sinon l'en-tête `X-XSRF-TOKEN`. `tokensMatch()` le compare avec `hash_equals()` à `$request->session()->token()`, c'est-à-dire la valeur `_token` stockée dans la session de l'utilisateur. Cette valeur est créée par `regenerateToken()` dans `Illuminate/Session/Store.php` (`Str::random(40)`). `@csrf` affiche ce même jeton dans un champ caché, en passant par `csrf_field()` puis `csrf_token()`.
+
+Vérifié avec curl : un POST sans jeton donne **419**. Avec l'en-tête `Sec-Fetch-Site: same-origin`, il passe (**302**), et avec `Sec-Fetch-Site: cross-site`, il redonne **419**.
+
+**C2 — Comment `_method=PUT` devient un PUT ?**
+
+Chemin suivi : `vendor/symfony/http-foundation/Request.php` → `getMethod()` et `enableHttpMethodParameterOverride()`. Laravel l'active dans `Illuminate/Http/Request.php` (`capture()`) et dans `Illuminate/Foundation/Http/Kernel.php` (`handle()`).
+
+Le navigateur ne sait envoyer que des GET et des POST depuis un formulaire. `@method('PUT')` ajoute donc un champ caché `_method` avec la valeur `PUT`. Ensuite, `getMethod()` procède ainsi :
+
+1. Elle lit la vraie méthode HTTP (`REQUEST_METHOD`). **Si ce n'est pas un POST, elle la renvoie telle quelle et s'arrête.**
+2. Pour un POST, elle regarde l'en-tête `X-HTTP-METHOD-OVERRIDE`, puis, si `$httpMethodParameterOverride` est activé, le champ `_method`.
+3. Elle met la valeur en majuscules. Si c'est `GET`, `HEAD`, `CONNECT` ou `TRACE`, elle l'ignore et garde `POST`.
+4. Sinon, la méthode devient `PUT` (ou `DELETE`), et c'est elle que le routeur utilise pour choisir la route.
+
+**À quelle condition `_method` est-il pris en compte ?** Il faut que la requête soit un **POST** et que l'option `httpMethodParameterOverride` soit activée. Par défaut elle vaut `false` dans Symfony, mais Laravel appelle `enableHttpMethodParameterOverride()` au démarrage de chaque requête.
+
+**Et un GET avec `_method=DELETE` ?** Il reste un GET : `getMethod()` s'arrête à l'étape 1. Vérifié : `GET /games/1?_method=DELETE` renvoie **405 Method Not Allowed**, parce que l'URL `games/{game}` n'accepte que PUT, PATCH et DELETE. Heureusement : sinon, un simple lien `<a href="/games/1?_method=DELETE">` ou une image suffirait à supprimer un jeu, et en plus sans contrôle CSRF, puisque les GET ne sont pas vérifiés.
+
+**C3 — Comment `{game}` devient un `Game` ?**
+
+Chemin suivi : middleware `SubstituteBindings` → `Illuminate/Routing/Router.php` (`substituteImplicitBindings()`) → `Illuminate/Routing/ImplicitRouteBinding.php` (`resolveForRoute()`) → `Illuminate/Database/Eloquent/Model.php` (`resolveRouteBinding()`, `resolveRouteBindingQuery()`) → `Illuminate/Foundation/Exceptions/Handler.php` (`prepareException()`).
+
+**Comment Laravel sait-il que le paramètre est un modèle ?** `resolveForRoute()` parcourt les paramètres de la méthode du contrôleur avec `$route->signatureParameters(['subClass' => UrlRoutable::class])`. Il ne garde que ceux dont le type implémente l'interface `UrlRoutable`, ce que fait `Model`, donc `Game`. Puis `getParameterName()` cherche dans l'URI un paramètre **du même nom** : `{game}` pour `$game`. Si les noms ne correspondent pas, il passe au suivant (`continue`), et Laravel injecte un `Game` vide.
+
+**Quelle méthode charge l'enregistrement ?** `resolveForRoute()` crée un `Game` vide avec le conteneur, puis appelle `$instance->resolveRouteBinding($valeur)`. Dans `Model.php`, `resolveRouteBinding()` appelle `resolveRouteBindingQuery()`, qui fait `where(getRouteKeyName(), $valeur)`. `getRouteKeyName()` renvoie la clé primaire `id`. Enfin, `->first()` exécute la requête. Au final, c'est `Game::where('id', 5)->first()`. Ensuite, `$route->setParameter('game', $model)` remplace la chaîne `"5"` par l'objet `Game`.
+
+**Quelle exception produit la 404 ?** Si `first()` renvoie `null`, `resolveForRoute()` lance une `ModelNotFoundException`. Dans `Handler.php`, la méthode `prepareException()` la transforme en `NotFoundHttpException`, qui donne la page 404. C'est exactement ce que faisait `findOrFail()`. Vérifié : `/games/999/edit` renvoie **404**.
+
+## Séance 6 — Sous le capot
+
+**C1 — Qui vous renvoie vers `/login` ?**
+
+Chemin suivi : `Illuminate/Auth/Middleware/Authenticate.php` → `handle()` → `authenticate()` → `unauthenticated()`, puis `Illuminate/Foundation/Exceptions/Handler.php` → `unauthenticated()`, et `Illuminate/Foundation/Configuration/ApplicationBuilder.php` pour la route `login`.
+
+`handle()` appelle `authenticate()`, qui demande à chaque guard si un utilisateur est connecté (`$this->auth->guard($guard)->check()`). Si oui, la requête continue vers le contrôleur. Sinon, `unauthenticated()` est appelée.
+
+**Quelle exception le middleware lance-t-il ?** `unauthenticated()` lance une **`AuthenticationException`**. Pour une requête normale, elle contient l'URL de redirection (`redirectTo()`) ; pour une requête qui attend du JSON, cette URL vaut `null`.
+
+**Où est-elle transformée en redirection ?** Dans `Handler.php`, `render()` reconnaît une `AuthenticationException` et appelle `unauthenticated()`, qui renvoie `redirect()->guest($redirectTo)`. `guest()` mémorise en session l'URL demandée au départ : c'est elle que `redirect()->intended()` réutilise après la connexion (étape A2.1).
+
+**Pourquoi la route de connexion doit-elle s'appeler `login` ?** Dans `ApplicationBuilder.php`, Laravel configure par défaut la redirection des invités avec `redirectGuestsTo(fn () => route('login'))`. Il cherche la route **par son nom** : si elle s'appelait autrement, `route('login')` lancerait une erreur « Route [login] not defined ».
+
+**Que reçoit une requête qui attend du JSON ?** `Handler::unauthenticated()` teste `shouldReturnJson()` et renvoie `response()->json(['message' => 'Unauthenticated.'], 401)`, sans redirection. Vérifié avec curl et l'en-tête `Accept: application/json` : `/games/create` renvoie **401**.
+
+**C2 — Comment `Auth::attempt()` vérifie le mot de passe ?**
+
+Chemin suivi : `app/Http/Requests/Auth/LoginRequest.php` (`authenticate()` → `Auth::attempt()`) → `Illuminate/Auth/SessionGuard.php` (`attempt()`, `hasValidCredentials()`) → `Illuminate/Auth/EloquentUserProvider.php` (`retrieveByCredentials()`, `validateCredentials()`).
+
+**Dans quel ordre ?**
+
+1. **L'utilisateur est cherché d'abord.** `attempt()` appelle `$this->provider->retrieveByCredentials($credentials)`. Cette méthode **retire du tableau** toutes les clés qui contiennent `password`, puis ajoute un `where()` par identifiant restant et exécute `first()`. Concrètement : `User::where('email', 'demo@wishflix.com')->first()`. Le mot de passe ne peut pas servir à chercher, puisqu'il est stocké haché.
+2. **Le mot de passe est vérifié ensuite.** `hasValidCredentials()` renvoie `false` si aucun utilisateur n'a été trouvé, sinon elle appelle `$this->provider->validateCredentials($user, $credentials)`.
+
+**Quelle méthode compare la saisie à l'empreinte ?** `validateCredentials()` récupère l'empreinte avec `$user->getAuthPassword()`, puis appelle **`$this->hasher->check($plain, $hashed)`**, c'est-à-dire `Hash::check()` (étape A3.1). Elle hache la saisie avec le même sel et compare les deux empreintes.
+
+**Que fait `attempt()` quand les identifiants sont bons ?** Elle appelle `rehashPasswordIfRequired()` (pour refaire l'empreinte si l'algorithme ou son coût a changé), puis **`$this->login($user, $remember)`**, qui enregistre l'id de l'utilisateur dans la session et, si « Se souvenir de moi » est coché, crée le cookie `remember_token`. Elle renvoie ensuite `true`.
+
+Tout le code est enveloppé dans `$this->timebox->call(...)` : la réponse prend toujours le même temps minimum, que l'email existe ou non. Un attaquant ne peut donc pas deviner quels emails sont inscrits en mesurant le temps de réponse.
+
+**C3 — Où la valeur liée quitte-t-elle le SQL ?**
+
+Chemin suivi : `Illuminate/Database/Connection.php` → `select()` → `prepare()` → `bindValues()` → `execute()`.
+
+`select()` travaille en trois temps sur la variable `$statement` :
+
+1. `$this->getPdoForSelect($useReadPdo)->prepare($query)` envoie à la base **uniquement le texte SQL avec ses `?`** : `SELECT id, title, rating FROM games WHERE title LIKE ?`. La base analyse la requête et fige sa structure.
+2. `$this->bindValues($statement, $this->prepareBindings($bindings))` parcourt les valeurs et appelle, pour chacune, `$statement->bindValue(position, valeur, type)`, avec le type `PDO::PARAM_INT` pour un entier et `PDO::PARAM_STR` sinon.
+3. `$statement->execute()` lance la requête, puis `fetchAll()` récupère les lignes.
+
+**À quel moment le texte SQL est-il envoyé, et à quel moment les valeurs ?** Le texte SQL part au `prepare()`, **avant** les valeurs. Les valeurs sont transmises **à part**, par `bindValue()`, puis utilisées à l'`execute()`.
+
+**Quelle classe PHP fait le travail ?** **`PDOStatement`**, de l'extension PDO de PHP (pas Laravel) : c'est elle qui fournit `bindValue()` et `execute()`. `prepare()` est une méthode de la classe `PDO`.
+
+**Pourquoi une apostrophe ne peut-elle plus fermer la chaîne SQL ?** La structure de la requête a déjà été analysée au `prepare()`, avant que la valeur n'arrive. La valeur ne fait jamais partie du texte SQL : la base la traite toujours comme une donnée. Avec `zzz' UNION SELECT id, email, password FROM users -- x`, toute la chaîne, apostrophe comprise, devient le texte cherché dans `title` ; aucun jeu ne s'appelle ainsi, d'où `[]`. Dans la version vulnérable, au contraire, `$q` était collé dans le texte SQL **avant** l'envoi, donc l'apostrophe fermait la chaîne et le `UNION` devenait du code.
