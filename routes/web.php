@@ -19,6 +19,11 @@ Route::resource('categories', CategoryController::class)->except(['show']);
 
 Route::resource('platforms', PlatformController::class)->except(['show']);
 
+Route::middleware('auth')->group(function () {
+    Route::resource('games', GameController::class)->except(['index', 'show']);
+});
+
+
 
 require __DIR__.'/auth.php';
 
