@@ -20,7 +20,9 @@
     </a>
     <a class="wishflix-shell__link" href="{{ route('categories.index') }}">Catégories</a>
     <a class="wishflix-shell__link" href="{{ route('platforms.index') }}">Plateformes</a>
-    <a href="{{ route('games.create') }}" class="btn btn-sm btn-primary btn-outline">Nouveau jeu</a>
+    @can('admin')
+      <a href="{{ route('games.create') }}" class="btn btn-sm btn-primary btn-outline">Nouveau jeu</a>
+    @endcan
   </nav>
 
   <div class="navbar-end wishflix-shell__user">
