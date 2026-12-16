@@ -39,7 +39,7 @@
       <ul class="wish-detail__facts" aria-label="Informations sur le jeu">
         <li>
           <strong>Note:</strong>
-          {{ $game->rating }}/5
+          {{ $game->rating }}/10
         </li>
         <li>
           <strong>Etat:</strong>
