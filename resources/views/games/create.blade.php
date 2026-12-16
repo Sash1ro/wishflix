@@ -8,7 +8,7 @@
     <div class="card-body">
       <h1 class="card-title text-2xl">Nouveau jeu</h1>
 
-      <form method="POST" action="{{ route('games.store') }}" class="grid gap-3">
+      <form method="POST" enctype="multipart/form-data" action="{{ route('games.store') }}" class="grid gap-3">
         @csrf
         <fieldset class="fieldset">
           <legend class="fieldset-legend">Titre</legend>
@@ -56,6 +56,15 @@
           <legend class="fieldset-legend">URL de la jaquette</legend>
           <input type="text" name="cover_url" value="{{ old('cover_url') }}" class="input w-full" placeholder="https://…" />
           @error('cover_url')
+            <p class="label text-error">{{ $message }}</p>
+          @enderror
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Ou téléverser une jaquette</legend>
+          <input type="file" name="cover" accept="image/*" class="file-input w-full" />
+          <p class="label">Image de 2 Mo maximum, elle remplace l'URL.</p>
+          @error('cover')
             <p class="label text-error">{{ $message }}</p>
           @enderror
         </fieldset>
