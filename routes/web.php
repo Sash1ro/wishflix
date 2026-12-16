@@ -12,12 +12,10 @@ Route::get('/game/{id}', [GameController::class, 'show'])
     ->whereNumber('id')
     ->name('games.show');
 
-Route::resource('categories', CategoryController::class)->except(['show']);
-
-Route::resource('platforms', PlatformController::class)->except(['show']);
-
 Route::middleware(['auth', 'can:admin'])->group(function () {
     Route::resource('games', GameController::class)->except(['index', 'show']);
+    Route::resource('categories', CategoryController::class)->except(['show']);
+    Route::resource('platforms', PlatformController::class)->except(['show']);
 });
 
 Route::middleware('auth')->group(function () {
