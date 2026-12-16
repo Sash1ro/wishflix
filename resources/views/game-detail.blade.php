@@ -9,12 +9,7 @@
 @section('content')
   <section class="wish-detail">
     <figure class="wish-detail__backdrop">
-      <img
-        src="{{ $game->cover_url }}"
-        alt="Image de couverture de {{ $game->title }}"
-        width="1600"
-        height="900"
-      />
+      <img src="{{ $game->cover_url }}" alt="Image de couverture de {{ $game->title }}" width="1600" height="900" />
     </figure>
 
     <div class="wish-detail__veil" aria-hidden="true"></div>
@@ -48,8 +43,17 @@
       </ul>
 
       <div class="wish-detail__actions">
-        <button class="btn btn-secondary">Ajouter a la wishlist</button>
-        <a class="btn btn-outline" href="#">Voir ma wishlist</a>
+        @auth
+          @if (Auth::user()->wishlist->contains($game))
+            <span class="badge badge-success">Dans votre wishlist</span>
+          @else
+            <form method="POST" action="{{ route('wishlist.store', $game) }}">
+              @csrf
+              <button type="submit" class="btn btn-secondary">Ajouter à ma wishlist</button>
+            </form>
+          @endif
+        @endauth
+        <a class="btn btn-outline" href="{{ route('wishlist') }}">Voir ma wishlist</a>
 
         @can('admin')
           <div class="flex gap-2 my-4">
